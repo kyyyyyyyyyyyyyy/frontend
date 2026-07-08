@@ -36,9 +36,11 @@ export const calculateDomesticCost = async (payload: {
   try {
     const res = await axios.post(url, body, { headers })
     return res.data
-  } catch (err: any) {
-  console.log("Status:", err.response?.status);
-  console.log("Response:", JSON.stringify(err.response?.data, null, 2));
-  throw err;
-}
+  } catch (err) {
+    // log axios response shape if available
+    const e = err as { response?: { status?: number; data?: unknown } }
+    console.log('Status:', e.response?.status)
+    console.log('Response:', JSON.stringify(e.response?.data ?? null, null, 2))
+    throw err
+  }
 }

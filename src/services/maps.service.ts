@@ -26,15 +26,35 @@ export const searchAreas = async (baseUrl: string | undefined, input: string) =>
 
   const arr = Array.isArray(list) ? list : (Array.isArray(list?.items) ? list.items : [])
 
-  const normalize = (it: any) => ({
-    id: it.id ?? it.areaId ?? it.area_id ?? it.area_idd ?? it.uuid ?? it.code ?? it._id ?? String(it.id || it.areaId || it.code || ''),
-    name: it.name ?? it.displayName ?? it.address ?? it.short_name ?? it.full_name ?? it.label ?? it.title ?? it.address_name ?? '',
-    district: it.district ?? it.kecamatan ?? it.subdistrict ?? it.sub_district ?? it.subdistrict_name ?? '',
-    city: it.city ?? it.kabupaten ?? it.regency ?? it.city_name ?? it.city_name ?? '',
-    province: it.province ?? it.state ?? it.province_name ?? it.region ?? '',
-    postal: it.postal ?? it.postalCode ?? it.postal_code ?? it.zip ?? '' ,
-    raw: it
-  })
+const normalize = (it: any) => ({
+  id: String(it.id ?? ""),
+
+  name: it.name ?? "",
+
+  district:
+    it.administrative_division_level_3_name ??
+    it.district ??
+    "",
+
+  city:
+    it.administrative_division_level_2_name ??
+    it.city ??
+    "",
+
+  province:
+    it.administrative_division_level_1_name ??
+    it.province ??
+    "",
+
+  postal:
+    String(
+      it.postal_code ??
+      it.postal ??
+      ""
+    ),
+
+  raw: it
+})
 
   return arr.map(normalize)
 }

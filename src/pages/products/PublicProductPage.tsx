@@ -4,11 +4,14 @@ import useDebounce from '../../hooks/useDebounce'
 import { getProductBySlug } from '../../services/product.service'
 import { searchAreas } from '../../services/maps.service'
 import { calculateDomesticCost } from '../../services/shipping.service'
+import axios from 'axios'
 import { createOrder } from '../../services/order.service'
 import { createTransaction } from '../../services/payment.service'
 import { formatCurrency } from '../../utils/format'
 import type { Product } from '../../types/product'
 import type { AreaItem } from '../../types/maps'
+import type { OrderRequestPayload } from '../../types/order'
+import type { ShippingOption } from '../../types/shipping'
 
 export default function PublicProductPage() {
   const { slug } = useParams()
@@ -35,7 +38,7 @@ export default function PublicProductPage() {
 
   // shipping
   const [shippingLoading, setShippingLoading] = useState(false)
-  const [selectedShipping, setSelectedShipping] = useState<any | null>(null)
+  const [selectedShipping, setSelectedShipping] = useState<ShippingOption | null>(null)
 
   // checkout / customer
   const [customerForm, setCustomerForm] = useState({
@@ -48,19 +51,40 @@ export default function PublicProductPage() {
     province: '',
     country: 'Indonesia'
   })
+
+  const extractErrorMessage = (err: unknown) => {
+    if (!err) return 'Unknown error'
+    if (typeof err === 'string') return err
+    if (err instanceof Error) return err.message
+    try {
+      const e = err as { response?: { data?: { message?: string } } }
+      return e?.response?.data?.message ?? JSON.stringify(e)
+    } catch {
+      return String(err)
+    }
+  }
   const [checkoutLoading, setCheckoutLoading] = useState(false)
 
   useEffect(() => {
     if (!slug) return
-    setLoadingProduct(true)
-    setError(null)
-    getProductBySlug(slug)
-      .then((res: any) => {
+    let mounted = true
+    const load = async () => {
+      setLoadingProduct(true)
+      setError(null)
+      try {
+        const res = await getProductBySlug(slug)
+        if (!mounted) return
         setProduct(res)
         setSelectedImage(res.image_urls?.[0] ?? null)
-      })
-      .catch((err: any) => setError(err?.response?.data?.message || err.message || 'Failed to load product'))
-      .finally(() => setLoadingProduct(false))
+      } catch (err) {
+        const msg = extractErrorMessage(err)
+        if (mounted) setError(msg || 'Failed to load product')
+      } finally {
+        if (mounted) setLoadingProduct(false)
+      }
+    }
+    load()
+    return () => { mounted = false }
   }, [slug])
 
   // address search effect
@@ -75,19 +99,20 @@ export default function PublicProductPage() {
     if (selectedArea) return
     setAddressLoading(true)
     setAddressError(null)
-    searchAreas(baseUrl, debouncedKeyword)
-      .then((res: any) => {
-        // normalize response: assume array at res.data or res.results
-        const items = res?.data ?? res?.results ?? res ?? []
+    ;(async () => {
+      try {
+        const res = await searchAreas(baseUrl, debouncedKeyword)
+        const items = res ?? []
         const arr = Array.isArray(items) ? items : []
         setAddressSuggestions(arr)
         if (arr.length === 0) setAddressError('No results found')
-      })
-      .catch((err: any) => {
+      } catch (err) {
         setAddressSuggestions([])
-        setAddressError(err?.response?.data?.message || err.message || 'Failed to search address')
-      })
-      .finally(() => setAddressLoading(false))
+        setAddressError(extractErrorMessage(err) || 'Failed to search address')
+      } finally {
+        setAddressLoading(false)
+      }
+    })()
   }, [debouncedKeyword, selectedArea])
 
   // keyboard navigation for suggestions
@@ -155,32 +180,49 @@ export default function PublicProductPage() {
       const data = res ?? {}
 
       // Normalize Rajaongkir example response: { meta, data: [ { name, code, service, description, cost, etd } ] }
-      let options: any[] = []
+      let options: ShippingOption[] = []
       const results = data?.data ?? data?.results ?? data
       if (Array.isArray(results) && results.length > 0) {
+        const firstResult = results[0] as Record<string, unknown>
+        const firstCost = firstResult['cost']
+        const asArray = results as Array<Record<string, unknown>>
+
+        const extractNumber = (v: unknown): number => {
+          if (typeof v === 'number') return v
+          if (typeof v === 'string') {
+            const n = Number(v)
+            return Number.isNaN(n) ? 0 : n
+          }
+          if (Array.isArray(v) && v.length > 0) {
+            const first = v[0] as Record<string, unknown>
+            return extractNumber(first?.['value'])
+          }
+          return 0
+        }
+
         // If elements already represent services with numeric cost
-        if (typeof results[0].cost === 'number' || typeof results[0].cost === 'string') {
-          options = results.map((r: any) => ({
-            courier: r.code ?? r.name ?? 'jne',
-            service: r.service ?? r.name,
-            description: r.description ?? '',
-            cost: Number(r.cost ?? 0),
-            etd: r.etd ?? undefined
-          }))
+        if (typeof firstCost === 'number' || typeof firstCost === 'string') {
+          options = asArray.map((r) => {
+            const courier = String(r['code'] ?? r['name'] ?? 'jne')
+            const service = String(r['service'] ?? r['name'] ?? '')
+            const description = String(r['description'] ?? '')
+            const cost = extractNumber(r['cost'])
+            const etd = r['etd'] ? String(r['etd']) : undefined
+            return { courier, service, description, cost, etd }
+          })
         } else {
           // fallback: nested costs arrays like Rajaongkir classic
-          const first = results[0]
-          const costs = first?.costs ?? first?.cost ?? []
+          const first = results[0] as Record<string, unknown>
+          const maybeCosts = first['costs'] ?? first['cost'] ?? []
+          const costs = Array.isArray(maybeCosts) ? maybeCosts as Array<Record<string, unknown>> : []
           if (Array.isArray(costs)) {
-            options = costs.map((c: any) => {
-              const costVal = c?.cost?.[0]?.value ?? c?.cost ?? c?.price ?? 0
-              return {
-                courier: first.code ?? first.courier ?? 'jne',
-                service: c.service ?? c.name ?? (c?.service_type ?? ''),
-                description: c.description ?? '',
-                cost: Number(costVal),
-                etd: c?.cost?.[0]?.etd ?? c?.etd ?? undefined
-              }
+            options = costs.map((c) => {
+              const costVal = extractNumber(c['cost'] ?? c['price'])
+              const courier = String(first['code'] ?? first['courier'] ?? 'jne')
+              const service = String(c['service'] ?? c['name'] ?? c['service_type'] ?? '')
+              const description = String(c['description'] ?? '')
+              const etd = Array.isArray(c['cost']) && (c['cost'] as Array<Record<string, unknown>>)[0] ? String(((c['cost'] as Array<Record<string, unknown>>)[0]['etd']) ?? '') : (c['etd'] ? String(c['etd']) : undefined)
+              return { courier, service, description, cost: Number(costVal), etd }
             })
           }
         }
@@ -188,11 +230,11 @@ export default function PublicProductPage() {
 
       // only keep selected shipping (REG) for a clean UI
       // auto-select REG service if available
-      const preferred = options.find((o: any) => /\bREG\b/i.test(String(o.service))) || options[0] || null
+      const preferred = options.find((o) => /\bREG\b/i.test(String(o.service))) || options[0] || null
       setSelectedShipping(preferred)
-    } catch (err: any) {
+    } catch (err) {
       console.error(err)
-      const msg = err?.response?.data?.message || err?.response?.data || err?.message || 'Failed to calculate shipping cost'
+      const msg = extractErrorMessage(err)
       setError(String(msg))
     } finally {
       setShippingLoading(false)
@@ -200,13 +242,13 @@ export default function PublicProductPage() {
   }
 
   const subtotal = useMemo(() => (product ? Number(product.price) : 0), [product])
-  const shippingCost = selectedShipping ? Number(selectedShipping.cost ?? selectedShipping) : 0
+  const shippingCost = selectedShipping ? Number(selectedShipping.cost ?? 0) : 0
   const grandTotal = subtotal + shippingCost
 
   const validForCheckout = useMemo(() => {
     const f = customerForm
     const emailValid = typeof f.email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)
-    const shippingCostValid = !!(selectedShipping && Number(selectedShipping.cost ?? selectedShipping.price ?? 0) > 0)
+    const shippingCostValid = !!(selectedShipping && Number(selectedShipping.cost ?? 0) > 0)
     return !!(f.name && emailValid && f.phone && (selectedArea || f.city) && f.postalCode && f.country && shippingCostValid && !checkoutLoading)
   }, [customerForm, selectedArea, selectedShipping, checkoutLoading])
 
@@ -240,14 +282,14 @@ export default function PublicProductPage() {
       setError('Postal code is required')
       return
     }
-    if (!selectedShipping || !(Number(selectedShipping.cost ?? selectedShipping.price ?? 0) > 0)) {
+    if (!selectedShipping || !(Number(selectedShipping.cost ?? 0) > 0)) {
       setError('Shipping option is not selected or invalid')
       return
     }
 
     setCheckoutLoading(true)
     try {
-      const payload = {
+      const payload: OrderRequestPayload = {
         productId: product.id,
         quantity: 1,
         customerName: customerForm.name,
@@ -264,27 +306,55 @@ export default function PublicProductPage() {
         }
       }
 
+      // Logging payload
+      console.log('========== CHECKOUT ==========')
+      console.log('Payload :')
+      console.log(JSON.stringify(payload, null, 2))
+
       // Step 1: create order
+      console.log('========== CREATE ORDER =========')
       const orderRes = await createOrder(payload)
-      const orderId: string | undefined = orderRes?.data?.data?.id ?? orderRes?.data?.id
+      console.log('Response :')
+      console.log(orderRes?.data)
+
+      const orderId: string | undefined = orderRes?.data?.data?.id
       if (!orderId) {
         const msg = orderRes?.data?.message ?? 'Order created but id not returned'
         throw new Error(String(msg))
       }
 
       // Step 2: create payment transaction
+      console.log('========== CREATE PAYMENT =========')
       const payRes = await createTransaction(orderId)
-      const redirectUrl: string | undefined = payRes?.data?.data?.redirectUrl ?? payRes?.data?.redirectUrl
+      console.log('Response :')
+      console.log(payRes?.data)
+
+      const redirectUrl: string | undefined = payRes?.data?.data?.redirectUrl
       if (!redirectUrl) {
         const msg = payRes?.data?.message ?? 'Payment created but redirectUrl not returned'
         throw new Error(String(msg))
       }
 
-      // Redirect to Midtrans
+      console.log('========== REDIRECT =========')
+      console.log(redirectUrl)
       window.location.href = redirectUrl
-    } catch (err: any) {
-      console.error(err)
-      setError(err?.response?.data?.message || err.message || 'Checkout failed')
+    } catch (err) {
+      // Detailed axios error logging
+      if (axios.isAxiosError(err)) {
+        console.log('AXIOS ERROR DETAILS:')
+        console.log('STATUS')
+        console.log(err.response?.status)
+        console.log('HEADERS')
+        console.log(err.response?.headers)
+        console.log('REQUEST')
+        console.log(err.config)
+        console.log('RESPONSE')
+        console.log(err.response?.data)
+        setError(err.response?.data?.message || extractErrorMessage(err) || 'Checkout failed')
+      } else {
+        console.error(err)
+        setError(extractErrorMessage(err) || 'Checkout failed')
+      }
       setCheckoutLoading(false)
     }
   }
@@ -403,11 +473,11 @@ export default function PublicProductPage() {
                     <div className="flex items-center gap-md">
                       <div className="w-10 h-10 rounded-lg bg-surface flex items-center justify-center"><span className="material-symbols-outlined text-primary">local_shipping</span></div>
                       <div>
-                        <p className="font-bold text-on-surface">{selectedShipping.service || selectedShipping.name || selectedShipping.description}</p>
+                        <p className="font-bold text-on-surface">{selectedShipping.service || selectedShipping.description}</p>
                         <p className="text-label-md text-on-surface-variant">{selectedShipping.description ?? selectedShipping.service}</p>
                       </div>
                     </div>
-                    <span className="font-bold text-primary">{formatCurrency(Number(selectedShipping.cost ?? selectedShipping.price ?? 0))}</span>
+                    <span className="font-bold text-primary">{formatCurrency(Number(selectedShipping.cost ?? 0))}</span>
                   </div>
                 )}
 
@@ -421,7 +491,13 @@ export default function PublicProductPage() {
 
       <footer className="fixed bottom-0 left-0 right-0 z-50 glass-nav border-t border-outline-variant p-sm md:p-lg flex items-center justify-center">
         <div className="w-full max-w-max_width flex flex-col md:flex-row items-center justify-between gap-lg">
-          <div className="flex flex-col"><div className="space-y-xs"><div className="flex justify-between items-center gap-md text-label-md text-on-surface-variant"><span className="uppercase font-semibold">Subtotal</span><span>{formatCurrency(subtotal)}</span></div><div className="flex justify-between items-center gap-md text-label-md text-on-surface-variant"><span className="uppercase font-semibold">Shipping</span><span id="shipping-cost-display">{selectedShipping ? formatCurrency(Number(selectedShipping.cost ?? selectedShipping.price ?? 0)) : '--'}</span></div><div className="flex flex-col pt-xs border-t border-outline-variant"><span className="text-label-md text-on-surface-variant uppercase font-semibold">Grand Total</span><span className="text-headline-md font-bold text-on-surface transition-all duration-300">{formatCurrency(grandTotal)}</span></div></div></div>
+          <div className="flex flex-col">
+            <div className="space-y-xs">
+              <div className="flex justify-between items-center gap-md text-label-md text-on-surface-variant"><span className="uppercase font-semibold">Subtotal</span><span>{formatCurrency(subtotal)}</span></div>
+              <div className="flex justify-between items-center gap-md text-label-md text-on-surface-variant"><span className="uppercase font-semibold">Shipping</span><span id="shipping-cost-display">{selectedShipping ? formatCurrency(Number(selectedShipping.cost ?? 0)) : '--'}</span></div>
+              <div className="flex flex-col pt-xs border-t border-outline-variant"><span className="text-label-md text-on-surface-variant uppercase font-semibold">Grand Total</span><span className="text-headline-md font-bold text-on-surface transition-all duration-300">{formatCurrency(grandTotal)}</span></div>
+            </div>
+          </div>
           <div className="flex items-center gap-md w-full md:w-auto justify-between md:justify-end">
             <button className="hidden md:flex items-center justify-center w-12 h-12 rounded-full border border-outline-variant text-on-surface-variant hover:bg-surface-container transition-colors"><span className="material-symbols-outlined" data-icon="shopping_cart">shopping_cart</span></button>
             <button disabled={!validForCheckout} onClick={onCheckout} className="w-full md:w-auto bg-primary disabled:opacity-50 text-on-primary font-bold px-xl py-md rounded-xl flex items-center justify-center gap-md active:scale-95 transition-transform shadow-lg shadow-primary/20">{checkoutLoading ? 'Processing…' : 'Complete Purchase'}<span className="material-symbols-outlined text-base" data-icon="arrow_forward">arrow_forward</span></button>
