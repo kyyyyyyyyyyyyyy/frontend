@@ -9,6 +9,7 @@ const Dashboard = lazy(() => import('../pages/Dashboard'))
 const ProductLayout = lazy(() => import('../pages/products/ProductsLayout'))
 const ProductList = lazy(() => import('../pages/products/ProductList'))
 const ProductDetail = lazy(() => import('../pages/products/ProductDetail'))
+const PublicProductPage = lazy(() => import('../pages/products/PublicProductPage'))
 
 export default [
   {
@@ -36,6 +37,10 @@ export default [
         ]
       }
     ]
+  },
+  {
+    path: 'products/:slug',
+    element: <PublicProductPage />
   },
   {
     path: '*',
