@@ -75,7 +75,7 @@ const OrderItemsTable: FC<OrderItemsTableProps> = ({ items, shippingCost = 0, su
             <span className="text-body-md font-medium">{formatCurrency(displayedSubtotal)}</span>
           </div>
           <div className="flex justify-between w-full max-w-[320px]">
-            <span className="text-body-md text-on-surface-variant">Shipping</span>
+            <span className="text-body-md text-on-surface-variant">Ongkos Kirim</span>
             <span className="text-body-md font-medium">{formatCurrency(shippingCost)}</span>
           </div>
           <div className="h-px w-full max-w-[320px] bg-outline-variant my-xs"></div>

@@ -303,7 +303,8 @@ export default function PublicProductPage() {
           state: customerForm.province || selectedArea?.province || '',
           postalCode: customerForm.postalCode || selectedArea?.postal || '',
           country: customerForm.country || 'Indonesia'
-        }
+        },
+        shippingCost: shippingCost
       }
 
       // Logging payload
@@ -494,7 +495,7 @@ export default function PublicProductPage() {
           <div className="flex flex-col">
             <div className="space-y-xs">
               <div className="flex justify-between items-center gap-md text-label-md text-on-surface-variant"><span className="uppercase font-semibold">Subtotal</span><span>{formatCurrency(subtotal)}</span></div>
-              <div className="flex justify-between items-center gap-md text-label-md text-on-surface-variant"><span className="uppercase font-semibold">Shipping</span><span id="shipping-cost-display">{selectedShipping ? formatCurrency(Number(selectedShipping.cost ?? 0)) : '--'}</span></div>
+              <div className="flex justify-between items-center gap-md text-label-md text-on-surface-variant"><span className="uppercase font-semibold">Ongkos Kirim</span><span id="shipping-cost-display">{selectedShipping ? formatCurrency(Number(selectedShipping.cost ?? 0)) : '--'}</span></div>
               <div className="flex flex-col pt-xs border-t border-outline-variant"><span className="text-label-md text-on-surface-variant uppercase font-semibold">Grand Total</span><span className="text-headline-md font-bold text-on-surface transition-all duration-300">{formatCurrency(grandTotal)}</span></div>
             </div>
           </div>

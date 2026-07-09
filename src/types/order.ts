@@ -18,6 +18,7 @@ export interface OrderRequestPayload {
   customerEmail: string
   customerPhone: string
   shippingAddress: ShippingAddress
+  shippingCost: number
 }
 
 export interface OrderProduct extends Product {

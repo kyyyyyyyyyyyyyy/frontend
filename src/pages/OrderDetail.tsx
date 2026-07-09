@@ -187,7 +187,7 @@ export default function OrderDetail() {
                           <span>{formatCurrency(order.subtotal_amount)}</span>
                         </div>
                         <div className="flex items-center justify-between gap-2 text-body-md text-on-surface-variant">
-                          <span>Shipping</span>
+                          <span>Ongkos Kirim</span>
                           <span>{formatCurrency(order.shipping_cost)}</span>
                         </div>
                         <div className="h-px bg-outline-variant my-sm" />
