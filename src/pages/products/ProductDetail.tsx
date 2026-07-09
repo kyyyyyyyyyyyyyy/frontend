@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import AdminPageHeader from '../../components/layouts/AdminPageHeader'
 import type { Product, UpdateProductPayload } from '../../types/product'
 import { getProductById, updateProduct } from '../../api/products'
 
@@ -59,30 +60,38 @@ export default function ProductDetail() {
   if (!p) return <div className="p-xl text-error">{error || 'Product not found'}</div>
 
   return (
-    <main className="lg:ml-[240px] p-lg md:p-xl max-w-[1440px] mx-auto">
-      <nav className="flex items-center gap-xs mb-lg text-on-surface-variant font-label-md">
-        <button onClick={()=>navigate('/app/products')} className="hover:text-primary transition-colors">Products</button>
-        <span className="material-symbols-outlined text-[16px]">chevron_right</span>
-        <span className="text-primary font-bold">{p.name}</span>
-      </nav>
-      {error && <div className="mb-lg rounded-lg border border-error/30 bg-error-container px-md py-sm text-sm text-on-error-container">{error}</div>}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-md mb-xl">
-        <div>
-          <h1 className="font-headline-lg text-headline-lg text-on-surface mb-xs">{p.name}</h1>
-          <div className="flex items-center gap-sm">
-            <span className="bg-secondary-container text-on-secondary-container px-sm py-xs rounded-md font-label-md text-label-md">{p.is_active==='true'?'Active Stock':'Inactive'}</span>
-            <span className="font-code text-code text-on-surface-variant">SKU: {p.slug}</span>
-          </div>
-        </div>
-        <div className="flex gap-md">
-          <button onClick={()=>setEditing(e=>!e)} className="flex items-center gap-xs px-lg py-md rounded-lg border border-outline-variant text-on-surface hover:bg-surface-container-high transition-all active:scale-95">
-            <span className="material-symbols-outlined text-[20px]">edit</span><span className="font-label-md text-label-md">{editing?'Cancel':'Edit Product'}</span>
-          </button>
-          <button onClick={()=>{ if(confirm('Permanently delete this product?')){ navigate('/app/products') }}} className="flex items-center gap-xs px-lg py-md rounded-lg bg-error text-on-error hover:shadow-lg transition-all active:scale-95">
-            <span className="material-symbols-outlined text-[20px]">delete</span><span className="font-label-md text-label-md">Delete Product</span>
-          </button>
-        </div>
-      </div>
+    <div className="min-h-screen bg-surface text-on-surface">
+      <AdminPageHeader
+        title={p.name}
+        subtitle="Product details"
+        breadcrumb={[
+          { label: 'Dashboard', to: '/app/dashboard' },
+          { label: 'Products', to: '/app/products' },
+          { label: p.name }
+        ]}
+        extra={(
+          <span className="rounded-full bg-surface-container-lowest px-sm py-2 text-sm font-semibold text-on-surface-variant">
+            {p.is_active === 'true' ? 'Active stock' : 'Inactive'}
+          </span>
+        )}
+        actions={(
+          <>
+            <button onClick={() => setEditing((e) => !e)} className="inline-flex items-center gap-xs rounded-full border border-outline-variant bg-surface-container-low py-3 px-lg text-sm font-semibold text-on-surface transition hover:bg-surface-container-high active:scale-[0.98]">
+              <span className="material-symbols-outlined text-[20px]">edit</span>
+              {editing ? 'Cancel' : 'Edit Product'}
+            </button>
+            <button onClick={() => { if (confirm('Permanently delete this product?')) { navigate('/app/products') } }} className="inline-flex items-center gap-xs rounded-full bg-error px-lg py-3 text-sm font-semibold text-on-error shadow-sm transition hover:bg-error/90 active:scale-[0.98]">
+              <span className="material-symbols-outlined text-[20px]">delete</span>
+              Delete Product
+            </button>
+          </>
+        )}
+        navItems={id ? [
+          { label: 'Overview', to: `/app/products/${id}` },
+          { label: 'Edit', to: `/app/products/${id}/edit` }
+        ] : []}
+      />
+      <main className="p-lg md:p-xl max-w-[1440px] mx-auto">
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-xl">
         <div className="lg:col-span-7 space-y-md">
@@ -188,5 +197,6 @@ export default function ProductDetail() {
         </div>
       </div>
     </main>
+    </div>
   )
 }

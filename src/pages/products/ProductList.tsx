@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import AdminPageHeader from '../../components/layouts/AdminPageHeader'
 import type { Product } from '../../types/product'
 import { getProducts, deleteProduct } from '../../api/products'
 
@@ -69,36 +70,41 @@ export default function ProductsPage() {
   const filtered = items.filter(p => p.name.toLowerCase().includes(search.toLowerCase()) || p.slug.toLowerCase().includes(search.toLowerCase()))
 
   return (
-    <section className="p-xl max-w-[1440px] mx-auto w-full space-y-xl">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-md">
-        <div>
-          <h2 className="font-headline-lg text-headline-lg text-on-surface tracking-tight">Products</h2>
-          <p className="text-on-surface-variant mt-xs">Manage your inventory catalog and variants.</p>
-        </div>
-        <div className="flex gap-md">
-          <button onClick={load} className="flex items-center gap-sm px-lg py-sm bg-surface-container-lowest border border-outline-variant rounded-lg hover:bg-surface-container-low transition-colors font-semibold active:scale-95">
-            <span className="material-symbols-outlined text-[18px]">refresh</span>Refresh
-          </button>
-          <button onClick={()=>{setFormError(null);setForm({name:'',slug:'',description:'',price:'',weight:'',image_urls:'',isActive:'true',variants:[{name:'',options:''}]});setUploadError(null);setOpen(true)}} className="flex items-center gap-sm px-lg py-sm bg-primary text-on-primary rounded-lg shadow-sm hover:shadow-md transition-all font-semibold active:scale-95">
+    <div className="min-h-screen bg-surface text-on-surface">
+      <AdminPageHeader
+        title="Product catalog"
+        subtitle="Products"
+        breadcrumb={[
+          { label: 'Dashboard', to: '/app/dashboard' },
+          { label: 'Products' }
+        ]}
+        actions={(
+          <button
+            onClick={()=>{setFormError(null);setForm({name:'',slug:'',description:'',price:'',weight:'',image_urls:'',isActive:'true',variants:[{name:'',options:''}]});setUploadError(null);setOpen(true)}}
+            className="inline-flex items-center gap-xs rounded-full bg-primary px-lg py-3 text-sm font-semibold text-on-primary shadow-sm transition hover:bg-primary-contrast"
+          >
             <span className="material-symbols-outlined text-[18px]">add</span>Add Product
           </button>
+        )}
+        navItems={[
+          { label: 'All products', to: '/app/products' }
+        ]}
+      />
+      <section className="p-xl max-w-[1440px] mx-auto w-full space-y-xl">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter">
+          <div className="bg-surface-container-lowest border border-outline-variant p-lg rounded-xl flex items-center justify-between">
+            <div><p className="font-label-md text-on-surface-variant uppercase tracking-wider">Total Inventory</p><p className="font-headline-lg text-headline-lg mt-sm">{String(items.length)}</p></div>
+            <span className="material-symbols-outlined text-[32px] text-primary opacity-20">inventory</span>
+          </div>
+          <div className="bg-surface-container-lowest border border-outline-variant p-lg rounded-xl flex items-center justify-between">
+            <div><p className="font-label-md text-on-surface-variant uppercase tracking-wider">Active Status</p><p className="font-headline-lg text-headline-lg mt-sm">{items.length?String(Math.round(items.filter(p=>p.is_active==='true').length/items.length*100))+'%':'0%'}</p></div>
+            <span className="material-symbols-outlined text-[32px] text-secondary opacity-20">check_circle</span>
+          </div>
+          <div className="bg-surface-container-lowest border border-outline-variant p-lg rounded-xl flex items-center justify-between">
+            <div><p className="font-label-md text-on-surface-variant uppercase tracking-wider">Low Stock</p><p className="font-headline-lg text-headline-lg mt-sm text-error">{String(items.filter(p=>p.price===0).length)} Items</p></div>
+            <span className="material-symbols-outlined text-[32px] text-error opacity-20">warning</span>
+          </div>
         </div>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter">
-        <div className="bg-surface-container-lowest border border-outline-variant p-lg rounded-xl flex items-center justify-between">
-          <div><p className="font-label-md text-on-surface-variant uppercase tracking-wider">Total Inventory</p><p className="font-headline-lg text-headline-lg mt-sm">{String(items.length)}</p></div>
-          <span className="material-symbols-outlined text-[32px] text-primary opacity-20">inventory</span>
-        </div>
-        <div className="bg-surface-container-lowest border border-outline-variant p-lg rounded-xl flex items-center justify-between">
-          <div><p className="font-label-md text-on-surface-variant uppercase tracking-wider">Active Status</p><p className="font-headline-lg text-headline-lg mt-sm">{items.length?String(Math.round(items.filter(p=>p.is_active==='true').length/items.length*100))+'%':'0%'}</p></div>
-          <span className="material-symbols-outlined text-[32px] text-secondary opacity-20">check_circle</span>
-        </div>
-        <div className="bg-surface-container-lowest border border-outline-variant p-lg rounded-xl flex items-center justify-between">
-          <div><p className="font-label-md text-on-surface-variant uppercase tracking-wider">Low Stock</p><p className="font-headline-lg text-headline-lg mt-sm text-error">{String(items.filter(p=>p.price===0).length)} Items</p></div>
-          <span className="material-symbols-outlined text-[32px] text-error opacity-20">warning</span>
-        </div>
-      </div>
 
       <div className="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden shadow-sm">
         <div className="px-lg py-md border-b border-outline-variant flex items-center justify-between">
@@ -248,5 +254,6 @@ export default function ProductsPage() {
         </div>
       )}
     </section>
+  </div>
   )
 }
